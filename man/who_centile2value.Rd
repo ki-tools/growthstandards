@@ -48,6 +48,11 @@ growth standard pair (e.g. length vs. age) and sex over a specified grid
 \details{
 for all supported pairings of \code{y_var} and \code{x_var} , type
 \code{names(who_coefs)}
+
+When \code{x_var} is "agedays", age is rounded to the nearest whole day
+(halves up) before lookup, as in WHO software. Length is used below 731 days
+and height from 731 days on. A "lencm" or "htcm" value on the other side of
+that cutoff is converted by 0.7 cm, and a "lenhtcm" value is not converted.
 }
 \examples{
 # median height vs. age for females

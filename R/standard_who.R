@@ -14,6 +14,11 @@
 #' @param data optional data frame that supplies any of the other variables provided to the function
 #' @details for all supported pairings of \code{y_var} and \code{x_var} , type
 #' \code{names(who_coefs)}
+#'
+#' When \code{x_var} is "agedays", age is rounded to the nearest whole day
+#' (halves up) before lookup, as in WHO software. Length is used below 731 days
+#' and height from 731 days on. A "lencm" or "htcm" value on the other side of
+#' that cutoff is converted by 0.7 cm, and a "lenhtcm" value is not converted.
 #' @seealso \code{\link{who_value2centile}}, \code{\link{who_value2zscore}}
 #' @examples
 #' # median height vs. age for females
@@ -62,6 +67,10 @@ who_centile2value <- function(
     stringsAsFactors = FALSE
   )
 
+  dat <- round_agedays(dat)
+
+  # length is used below 731 days and height from 731 days on;
+  # a measurement of unknown position ("lenhtcm") gets no adjustment
   idx <- which(dat$y_var == "lenhtcm")
   if (length(idx) > 0) {
     idx2 <- which(dat$y_var == "lenhtcm" & dat$x < 731)
@@ -100,7 +109,7 @@ who_centile2value <- function(
 
     res <- with(coefs, m * ((1 + qnorm(y / 100) * l * s)^(1 / l))) # nolint
 
-    if (y_var %in% c("wtkg", "bmi")) {
+    if (y_var %in% restricted_lms_vars) {
       z <- qnorm(y / 100)
       calc_sd <- function(sd) {
         with(coefs, m * ((1 + l * s * sd)^(1 / l)))
@@ -141,8 +150,8 @@ who_centile2value <- function(
     res
   }
 
-  ht_idx <- which(dat$y_var == "htcm" & dat$x <= 730)
-  ln_idx <- which(dat$y_var == "lencm" & dat$x > 730)
+  ht_idx <- which(dat$y_var == "htcm" & dat$x < 731)
+  ln_idx <- which(dat$y_var == "lencm" & dat$x >= 731)
 
   idx <- which(dat$y_var == "lencm")
   if (length(idx) > 0) {
@@ -199,6 +208,11 @@ who_zscore2value <- function(
 #' @param data optional data frame that supplies any of the other variables provided to the function
 #' @details for all supported pairings of \code{y_var} and \code{x_var}, type
 #' \code{names(who_coefs)}
+#'
+#' When \code{x_var} is "agedays", age is rounded to the nearest whole day
+#' (halves up) before lookup, as in WHO software. Length is used below 731 days
+#' and height from 731 days on. A "lencm" or "htcm" value on the other side of
+#' that cutoff is converted by 0.7 cm, and a "lenhtcm" value is not converted.
 #' @seealso \code{\link{who_centile2value}}, \code{\link{who_zscore2value}}
 #' @examples
 #' # z-scores
@@ -240,6 +254,10 @@ who_value2zscore <- function(
     stringsAsFactors = FALSE
   )
 
+  dat <- round_agedays(dat)
+
+  # length is used below 731 days and height from 731 days on;
+  # a measurement of unknown position ("lenhtcm") gets no adjustment
   idx <- which(dat$y_var == "lenhtcm")
   if (length(idx) > 0) {
     idx2 <- which(dat$y_var == "lenhtcm" & dat$x < 731)
@@ -248,12 +266,12 @@ who_value2zscore <- function(
     dat$y_var[idx2] <- "htcm"
   }
 
-  idx <- which(dat$y_var == "htcm" & dat$x <= 730)
+  idx <- which(dat$y_var == "htcm" & dat$x < 731)
   if (length(idx) > 0) {
     dat$y[idx] <- dat$y[idx] + 0.7
   }
 
-  idx <- which(dat$y_var == "lencm" & dat$x > 730)
+  idx <- which(dat$y_var == "lencm" & dat$x >= 731)
   if (length(idx) > 0) {
     dat$y[idx] <- dat$y[idx] - 0.7
   }
@@ -294,7 +312,7 @@ who_value2zscore <- function(
 
     res <- with(coefs, ((y / m)^l - 1) / (s * l)) # nolint
 
-    if (y_var %in% c("wtkg", "bmi")) {
+    if (y_var %in% restricted_lms_vars) {
       calc_sd <- function(sd) {
         with(coefs, m * ((1 + l * s * sd)^(1 / l)))
       } # nolint
@@ -601,6 +619,20 @@ who_centile2tsftmm <- function(agedays, p = 50, sex = "Female") {
   who_centile2value(agedays, p, x_var = "agedays", y_var = "tsftmm", sex = sex)
 }
 
+
+# indicators for which WHO uses the "restricted application of the LMS method"
+# beyond +/- 3 SD (WHO MGRS 2006 and 2007 technical reports)
+restricted_lms_vars <- c("wtkg", "bmi", "muaccm", "tsftmm", "ssftmm")
+
+# WHO software rounds age to the nearest whole day (halves up) and uses the
+# coefficients for that day without interpolation
+round_agedays <- function(dat) {
+  idx <- which(dat$x_var == "agedays")
+  if (length(idx) > 0) {
+    dat$x[idx] <- floor(dat$x[idx] + 0.5)
+  }
+  dat
+}
 
 get_coef_idx <- function(x, coefx) {
   rng <- range(x, na.rm = TRUE)
