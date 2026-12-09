@@ -93,4 +93,35 @@ test_that("who calculations work with data argument", {
   who_centile2value(x, p = 99, y_var = "wtkg", sex = sex, data = dat)
 })
 
+test_that("who length/height cutoff uses age rounded to the nearest day", {
+  # 24.0 months = 730.5 days, which WHO software rounds to day 731
+  expect_equal(round(who_lenhtcm2zscore(730.5, 81.3, sex = "Male"), 4), -1.9075)
+  expect_equal(round(who_htcm2zscore(730.5, 81.3, sex = "Male"), 4), -1.9075)
+  expect_equal(round(who_lencm2zscore(730.5, 82.0, sex = "Male"), 4), -1.9075)
+  # 730.4 days rounds to day 730 (length side)
+  expect_equal(round(who_htcm2zscore(730.4, 81.3, sex = "Male"), 4), -1.8993)
+  expect_equal(round(who_lencm2zscore(730.4, 81.3, sex = "Male"), 4), -2.1285)
+  expect_equal(round(who_lenhtcm2zscore(730.4, 81.3, sex = "Male"), 4), -2.1285)
+  # centile2value uses the same cutoff
+  expect_equal(
+    who_zscore2value(730.5, -1.907489, y_var = "lenhtcm", sex = "Male"),
+    81.3, tolerance = 1e-4
+  )
+  expect_equal(
+    who_zscore2value(730.4, -1.89935, y_var = "htcm", sex = "Male"),
+    81.3, tolerance = 1e-4
+  )
+})
+
+test_that("restricted LMS applies to MUAC and skinfolds beyond 3 SD", {
+  expect_equal(round(who_muaccm2zscore(365, 11.0, sex = "Male"), 4), -3.6190)
+  expect_equal(round(who_tsftmm2zscore(365, 4.0, sex = "Male"), 4), -3.6440)
+  expect_equal(round(who_ssftmm2zscore(365, 3.5, sex = "Male"), 4), -3.8490)
+  # and inverts back
+  expect_equal(
+    who_zscore2value(365, -3.619001, y_var = "muaccm", sex = "Male"),
+    11.0, tolerance = 1e-4
+  )
+})
+
 # nolint end
